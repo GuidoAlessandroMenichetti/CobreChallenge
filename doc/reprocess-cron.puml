@@ -1,0 +1,43 @@
+@startuml
+!theme plain
+title Event recovery use case
+
+box "Cloud" #e3f4fa
+participant Cron
+end box
+box "Broker"
+participant ReprocessPendingNotifications
+participant SendEvent
+participant Repository
+end box
+box "Clients"
+participant Client
+end box
+
+activate Cron
+Cron -> ReprocessPendingNotifications
+activate ReprocessPendingNotifications
+ReprocessPendingNotifications -> Repository: get pending notifications
+activate Repository
+Repository -> ReprocessPendingNotifications
+deactivate Repository
+deactivate Cron
+group async
+  ReprocessPendingNotifications -> SendEvent : notification details
+  activate SendEvent
+  group concurrently for each notification
+    SendEvent -> Client
+    activate Client
+    note right of Client: 3 retries
+    Client -> SendEvent
+    deactivate Client
+    SendEvent -> Repository: update status, date
+    activate Repository
+    Repository -> SendEvent
+    deactivate Repository
+  end
+  SendEvent -> ReprocessPendingNotifications
+  deactivate SendEvent
+  deactivate ReprocessPendingNotifications
+end
+@enduml

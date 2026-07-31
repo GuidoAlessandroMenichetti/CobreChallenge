@@ -1,0 +1,70 @@
+@startuml
+!theme plain
+title Event receive use case
+
+box "Cloud" #e3f4fa
+participant SQS
+end box
+box "Broker"
+participant EventListener
+participant ReceiveEvent
+participant SendEvent
+participant Repository
+end box
+box "Cloud"
+participant Redis
+end box
+box "Clients"
+participant Client
+end box
+
+activate SQS
+SQS -> EventListener
+activate EventListener
+EventListener -> ReceiveEvent : normalized content
+activate ReceiveEvent
+ReceiveEvent -> Redis: check if event was processed
+activate Redis
+Redis -> ReceiveEvent
+deactivate Redis
+alt Already processed
+  ReceiveEvent -> EventListener
+  EventListener -> SQS
+end
+ReceiveEvent -> Repository : get subscribers
+activate Repository
+Repository -> ReceiveEvent
+deactivate Repository
+alt no subscribers for event
+  ReceiveEvent -> EventListener
+  EventListener -> SQS
+end
+ReceiveEvent -> Repository : save all notifications as pending
+activate Repository
+Repository -> ReceiveEvent
+deactivate Repository
+ReceiveEvent -> EventListener
+deactivate ReceiveEvent
+EventListener -> SQS
+deactivate EventListener
+deactivate SQS
+group async
+  activate ReceiveEvent
+  ReceiveEvent -> SendEvent : notification details
+  activate SendEvent
+  group concurrently for each notification
+    SendEvent -> Client
+    activate Client
+    note right of Client: 3 retries
+    Client -> SendEvent
+    deactivate Client
+    SendEvent -> Repository: update status, date
+    activate Repository
+    Repository -> SendEvent
+    deactivate Repository
+  end
+  SendEvent -> ReceiveEvent
+  deactivate SendEvent
+  deactivate ReceiveEvent
+end
+@enduml

@@ -1,0 +1,32 @@
+@startuml
+!theme plain
+title Notifications module - Component diagram
+
+node "api" {
+  component "EventProcessing" as eventProcessing
+  component "EventReprocessing" as eventReprocessing
+}
+
+cloud "Cloud" {
+  queue "SQS" as sqs
+  database "PostgreSQL" as db
+  database "Redis" as redis
+
+  node "EKS" {
+    component "Reprocessing CronJob" as cron
+  }
+}
+
+node "Clients" as clients
+
+sqs --> eventProcessing : consume event
+eventProcessing --> db : read subscriptions /\nwrite notification_events
+eventProcessing --> redis : idempotency check /\nentity cache
+eventProcessing --> clients : HTTP POST webhook
+
+cron --> eventReprocessing : trigger on schedule
+eventReprocessing --> db : query pending/failed\nnotification_events
+eventReprocessing --> redis : entity cache eviction
+eventReprocessing --> clients : HTTP POST webhook
+
+@enduml

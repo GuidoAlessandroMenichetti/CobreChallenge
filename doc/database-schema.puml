@@ -1,0 +1,57 @@
+@startuml
+!theme plain
+title Database schema - class diagram
+
+class clients <<table>> {
+  * id : uuid <<PK>>
+  --
+  name : text <<unique>>
+}
+
+class subscriptions <<table>> {
+  * id : uuid <<PK>>
+  --
+  webhook_url : text
+  api_key : text
+  api_key_header : text
+  * client_id : uuid <<FK>>
+  event_type : event_type
+}
+
+class notification_events <<table>> {
+  * id : uuid <<PK>>
+  --
+  event_type : event_type
+  content : text
+  delivery_date : timestamptz
+  delivery_status : delivery_status
+  * subscriber_id : uuid <<FK>>
+  created_at : timestamptz
+}
+
+enum event_type {
+  credit_card_payment
+  debit_card_withdrawal
+  credit_transfer
+  debit_automatic_payment
+  credit_refund
+  debit_transfer
+  credit_deposit
+  debit_purchase
+  credit_cashback
+  debit_subscription
+}
+
+enum delivery_status {
+  delivered
+  pending
+  failed
+}
+
+clients "1" -- "0..*" subscriptions : client_id
+subscriptions "1" -- "0..*" notification_events : subscriber_id
+subscriptions ..> event_type
+notification_events ..> event_type
+notification_events ..> delivery_status
+
+@enduml
